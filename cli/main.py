@@ -118,7 +118,7 @@ def _process_file(file_path: Path) -> Path | None:
         markdown = convert(page)
 
         # Stage 3 - Write
-        output_path = write_markdown(page.title, markdown)
+        output_path = write_markdown(page.title, markdown, str(file_path))
 
         logger.info("Done: %s → %s", file_path.name, output_path.name)
         return output_path

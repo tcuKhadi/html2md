@@ -34,7 +34,7 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 
-def write_markdown(title: str, content: str) -> Path:
+def write_markdown(title: str, content: str, source_file: str = "") -> Path:
     """
     Write a Markdown string to disk under the configured output directory.
 
@@ -55,7 +55,7 @@ def write_markdown(title: str, content: str) -> Path:
     """
     _ensure_output_dir()
 
-    filename = _build_filename(title)
+    filename = _build_filename(title, source_file)
     output_path = _resolve_path(filename)
 
     logger.info("Writing output to: %s", output_path)
@@ -85,9 +85,13 @@ def _ensure_output_dir() -> None:
     logger.debug("Output directory confirmed: %s", OUTPUT_DIR)
 
 
-def _build_filename(title: str) -> str:
+def _build_filename(title: str, source_file: str = "") -> str:
     """
     Convert a page title into a clean, filesystem-safe Markdown filename.
+
+    If the source file has a numeric prefix (e.g. "03-some-page.html"),
+    that prefix is extracted and prepended to the output filename so that
+    output files sort in the same order as the input files.
 
     Uses python-slugify to:
         - Lowercase the title.
@@ -96,23 +100,35 @@ def _build_filename(title: str) -> str:
         - Collapse consecutive hyphens into one.
 
     Args:
-        title: Raw page title string extracted from the HTML.
+        title       : Raw page title string extracted from the HTML.
+        source_file : Original input file path. Used to extract numeric prefix.
 
     Returns:
         Slugified filename string with .md extension.
         Falls back to "untitled.md" if the title slugifies to an empty string.
 
     Examples:
-        "Getting Started with Python!" → "getting-started-with-python.md"
-        "   "                          → "untitled.md"
+        "Getting Started with Python!", ""             -> "getting-started-with-python.md"
+        "Getting Started with Python!", "03-page.html" -> "03-getting-started-with-python.md"
+        "   "                                          -> "untitled.md"
     """
+    import re
+
     slug = slugify(title, separator="-", lowercase=True)
 
     if not slug:
-        logger.warning("Title '%s' produced an empty slug - using 'untitled'.", title)
-        slug = "untitled"
+        logger.warning("Title '%s' produced an empty slug - using 'html2md'.", title)
+        slug = "html2md"
 
-    return f"{slug}.md"
+    # Extract leading numeric prefix from source filename if present.
+    # e.g. "03-some-page.html" -> "03-"
+    prefix = ""
+    if source_file:
+        match = re.match(r"^(\d+)-", Path(source_file).name)
+        if match:
+            prefix = match.group(1).zfill(2) + "-"
+
+    return f"{prefix}{slug}.md"
 
 
 def _resolve_path(filename: str) -> Path:
